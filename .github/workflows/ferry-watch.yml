@@ -1,0 +1,45 @@
+name: SeaLink ferry watch
+
+on:
+  schedule:
+    # every 2 hours, about 6:47am to 10:47pm NZ daylight time (cron is UTC)
+    - cron: "47 1,3,5,7,9,17,19,21,23 * * *"
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send a test alert"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && playwright install --with-deps chromium
+      - id: check
+        run: python check_ferry.py
+      - name: Alert
+        if: steps.check.outputs.status == 'available' || inputs.test_alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ inputs.test_alert && 'TEST ferry alert' || 'FERRY SPACE AVAILABLE - Tue 19 Jan' }}
+        run: |
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq length)
+          if [ "$open" = "0" ]; then
+            gh issue create --title "$TITLE" --body "@$GITHUB_REPOSITORY_OWNER book now: https://www.sealink.co.nz/make-a-booking or phone 0800 732 546. Close this issue to be alerted again."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failure-screenshot
+          path: failure.png
+          if-no-files-found: ignore
