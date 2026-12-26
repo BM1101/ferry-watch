@@ -99,6 +99,8 @@ def main():
         try:
             output(judge(search(page)))
         except Exception:
+            print("PAGE TITLE:", page.title())
+            print("PAGE TEXT:", " | ".join(page.inner_text("body").split("\n"))[:2500])
             page.screenshot(path="failure.png", full_page=True)
             raise
         finally:
